@@ -1,0 +1,56 @@
+{
+  "project_name": "BigFix-RoleSync",
+  "version": "1.0.0",
+  "workflow": {
+    "auto_chain": false,
+    "research_enabled": true,
+    "ui_phase": false,
+    "ui_safety_gate": false,
+    "security_threat_model": true,
+    "code_review_enabled": true,
+    "code_review_depth": "standard"
+  },
+  "team": {
+    "model_profile": "standard",
+    "preferred_subagent": "gsd-executor"
+  },
+  "bigfix": {
+    "api_endpoint": "https://your-bigfix-root-server:52311/api",
+    "api_token": "${BIGFIX_TOKEN}",
+    "timeout_seconds": 30,
+    "retry_max_attempts": 3,
+    "batch_size": 50,
+    "batch_delay_ms": 20
+  },
+  "axonious": {
+    "csv_path": "C:\\BigFix\\data\\axonious_dump.csv",
+    "schema": [
+      "email",
+      "firstName",
+      "lastName",
+      "title",
+      "department",
+      "adGroups",
+      "userId",
+      "entraid"
+    ]
+  },
+  "database": {
+    "sqlite_path": "C:\\BigFix\\data\\rolesync.db",
+    "backup_on_run": true,
+    "retention_days": 90
+  },
+  "logging": {
+    "base_path": "C:\\BigFix\\logs",
+    "level": "INFO",
+    "format": "json",
+    "rotation": "daily",
+    "max_files": 30
+  },
+  "execution": {
+    "dry_run": false,
+    "approval_required": false,
+    "large_change_threshold": 100,
+    "max_duration_minutes": 10
+  }
+}

@@ -41,7 +41,10 @@ env/
 logs/
 *.log
 data/rolesync.db
+data/rolesync.db-wal
+data/rolesync.db-shm
 data/rolesync.db-journal
+config/config.json
 config.local.json
 .env
 .env.local

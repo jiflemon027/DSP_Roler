@@ -1,0 +1,20 @@
+{
+  "_comment": "Copy this file to config/config.json and fill in your values.",
+  "_env_overrides": {
+    "BIGFIX_TOKEN": "Overrides bigfix_api_token",
+    "BIGFIX_DB_PATH": "Overrides db_path"
+  },
+
+  "bigfix_api_url": "https://your-bigfix-root-server:52311/api",
+  "bigfix_api_token": "",
+  "bigfix_timeout_sec": 30,
+
+  "db_path": "data/rolesync.db",
+
+  "log_level": "INFO",
+  "log_dir": "logs",
+
+  "dry_run": false,
+
+  "axonious_csv_path": "data/axonious_dump.csv"
+}

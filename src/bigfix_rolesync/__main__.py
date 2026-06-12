@@ -1,10 +1,10 @@
 """Entry point for BigFix-RoleSync: ``python -m bigfix_rolesync``.
 
 Wires the argparse CLI to four subcommand handlers:
-  run           — execute the full sync pipeline
-  validate      — check all infrastructure
-  reset-db      — clear results and audit_log tables
-  export-audit  — export audit_log to CSV
+  run           -- execute the full sync pipeline
+  validate      -- check all infrastructure
+  reset-db      -- clear results and audit_log tables
+  export-audit  -- export audit_log to CSV
 
 Exit codes:
   0  success
@@ -14,10 +14,17 @@ Exit codes:
 
 from __future__ import annotations
 
+import csv
+import datetime
+import io
 import sys
 from pathlib import Path
 
-from bigfix_rolesync.cli.parser import parse_args
+from bigfix_rolesync.config.loader import ConfigLoader, ConfigError
+from bigfix_rolesync.db.connection import open_connection
+from bigfix_rolesync.db.schema import initialize_db
+from bigfix_rolesync.logging.setup import LoggerFactory
+from bigfix_rolesync.validators.config_validator import ConfigValidator
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -29,6 +36,9 @@ def main(argv: list[str] | None = None) -> int:
     Returns:
         Integer exit code (0 = success, 1 = error, 2 = config error).
     """
+    # Import parser here to avoid circular import at module load time
+    from bigfix_rolesync.cli.parser import parse_args  # noqa: PLC0415
+
     args = parse_args(argv)
 
     # Resolve config path: prefer subcommand-level flag, then global flag
@@ -56,12 +66,6 @@ def handle_run(args, config_path: Path | None = None) -> int:  # type: ignore[no
 
     Logs start/end with timestamps.  Full pipeline wiring happens in Phase 2+.
     """
-    import datetime
-
-    from bigfix_rolesync.config.loader import ConfigLoader, ConfigError
-    from bigfix_rolesync.logging.setup import LoggerFactory
-    from bigfix_rolesync.db.schema import initialize_db
-
     # ------------------------------------------------------------------
     # Load config
     # ------------------------------------------------------------------
@@ -102,8 +106,8 @@ def handle_run(args, config_path: Path | None = None) -> int:  # type: ignore[no
         print(f"Database error: {exc}", file=sys.stderr)
         return 1
 
-    # Full pipeline (ingest → match → detect → dispatch) is implemented in Phases 2-4.
-    print("Pipeline complete (scaffold only — full pipeline wired in Phase 2+).")
+    # Full pipeline (ingest, match, detect, dispatch) is implemented in Phases 2-4.
+    print("Pipeline complete (scaffold only -- full pipeline wired in Phase 2+).")
 
     end_ts = datetime.datetime.now(datetime.timezone.utc).isoformat()
     logger.info(
@@ -115,8 +119,6 @@ def handle_run(args, config_path: Path | None = None) -> int:  # type: ignore[no
 
 def handle_validate(args, config_path: Path | None = None) -> int:  # type: ignore[no-untyped-def]
     """Handler for ``bigfix-rolesync validate``."""
-    from bigfix_rolesync.validators.config_validator import ConfigValidator
-
     validator = ConfigValidator(config_path=config_path)
     results = validator.run_all_checks()
 
@@ -141,9 +143,6 @@ def handle_reset_db(args, config_path: Path | None = None) -> int:  # type: igno
     Prompts for confirmation unless --force is supplied.
     Clears results and audit_log tables.
     """
-    from bigfix_rolesync.config.loader import ConfigLoader, ConfigError
-    from bigfix_rolesync.db.connection import open_connection
-
     try:
         loader = ConfigLoader()
         config = loader.load(config_path)
@@ -187,12 +186,6 @@ def handle_export_audit(args, config_path: Path | None = None) -> int:  # type: 
     Exports audit_log to CSV (stdout or --output file).
     Supports --since YYYY-MM-DD and --role ROLE_NAME filters.
     """
-    import csv
-    import io
-
-    from bigfix_rolesync.config.loader import ConfigLoader, ConfigError
-    from bigfix_rolesync.db.connection import open_connection
-
     try:
         loader = ConfigLoader()
         config = loader.load(config_path)
@@ -223,7 +216,10 @@ def handle_export_audit(args, config_path: Path | None = None) -> int:  # type: 
         with open_connection(db_path) as conn:
             rows = conn.execute(query, params).fetchall()
 
-        fieldnames = ["timestamp", "user_name", "computer_id", "old_role", "new_role", "task_id", "status"]
+        fieldnames = [
+            "timestamp", "user_name", "computer_id",
+            "old_role", "new_role", "task_id", "status",
+        ]
 
         if output_file:
             with open(output_file, "w", newline="", encoding="utf-8") as fh:

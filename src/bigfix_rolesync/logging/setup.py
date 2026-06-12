@@ -43,6 +43,9 @@ class JSONFormatter(logging.Formatter):
     """
 
     def format(self, record: logging.LogRecord) -> str:
+        # Ensure record.message is populated (needed by formatMessage)
+        record.message = record.getMessage()
+
         # UTC ISO 8601 timestamp with microseconds
         ts = datetime.fromtimestamp(record.created, tz=timezone.utc).isoformat()
 
@@ -50,7 +53,7 @@ class JSONFormatter(logging.Formatter):
             "ts": ts,
             "level": record.levelname,
             "module": record.name,
-            "msg": self.formatMessage(record),
+            "msg": record.message,
         }
 
         # Include ctx if provided

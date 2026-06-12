@@ -1,26 +1,15 @@
 """Argument parser for the BigFix-RoleSync CLI.
 
 Defines four subcommands:
-  run           — execute the full sync pipeline
-  validate      — check all infrastructure (config, DB, CSV, API)
-  reset-db      — clear results and audit_log tables
-  export-audit  — export audit_log to CSV
+  run           -- execute the full sync pipeline
+  validate      -- check all infrastructure (config, DB, CSV, API)
+  reset-db      -- clear results and audit_log tables
+  export-audit  -- export audit_log to CSV
 """
 
+from __future__ import annotations
+
 import argparse
-import sys
-from typing import Callable
-
-
-def _placeholder_handler(name: str) -> Callable:
-    """Return a placeholder handler that prints a message and exits."""
-
-    def handler(args: argparse.Namespace) -> int:  # noqa: ARG001
-        print(f"[{name}] subcommand not yet implemented.")
-        return 0
-
-    handler.__name__ = f"handle_{name.replace('-', '_')}"
-    return handler
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -29,6 +18,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     Each subcommand is mapped to a ``func`` attribute on the returned
     Namespace so the main entry-point can call ``args.func(args)``.
     """
+    # Import handlers lazily to avoid circular imports at module level.
+    # The handlers live in __main__ and are only needed at dispatch time.
+    from bigfix_rolesync.__main__ import (  # noqa: PLC0415
+        handle_export_audit,
+        handle_reset_db,
+        handle_run,
+        handle_validate,
+    )
+
     parser = argparse.ArgumentParser(
         prog="bigfix-rolesync",
         description=(
@@ -88,7 +86,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         dest="run_config",
         help="Path to config.json (overrides global --config)",
     )
-    run_parser.set_defaults(func=_placeholder_handler("run"))
+    run_parser.set_defaults(func=handle_run)
 
     # ------------------------------------------------------------------ #
     # validate
@@ -98,15 +96,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Check all infrastructure: config, DB, CSV path, BigFix API",
         description=(
             "Validates the current environment:\n"
-            "  • Config file exists and all required fields are present\n"
-            "  • DB file is writable (or creatable)\n"
-            "  • Axonious CSV path exists\n"
-            "  • BigFix API is reachable\n\n"
+            "  - Config file exists and all required fields are present\n"
+            "  - DB file is writable (or creatable)\n"
+            "  - Axonious CSV path exists\n"
+            "  - BigFix API is reachable\n\n"
             "Exits 0 on success, 1 on any failure."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    validate_parser.set_defaults(func=_placeholder_handler("validate"))
+    validate_parser.set_defaults(func=handle_validate)
 
     # ------------------------------------------------------------------ #
     # reset-db
@@ -128,7 +126,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=False,
         help="Skip the confirmation prompt.",
     )
-    reset_parser.set_defaults(func=_placeholder_handler("reset-db"))
+    reset_parser.set_defaults(func=handle_reset_db)
 
     # ------------------------------------------------------------------ #
     # export-audit
@@ -160,6 +158,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=None,
         help="Write CSV to FILE instead of stdout.",
     )
-    export_parser.set_defaults(func=_placeholder_handler("export-audit"))
+    export_parser.set_defaults(func=handle_export_audit)
 
     return parser.parse_args(argv)

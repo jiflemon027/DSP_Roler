@@ -137,7 +137,7 @@ last_updated: 2026-06-09
 - FUN-01 (data ingestion from BigFix + Axonious)
 - NFR-01 (performance: API batching, DuckDB query speed)
 - NFR-02 (reliability: retry logic, error handling)
-- NFR-03 (security: token handling)
+- NFR-03 (security: token handling)nn### Plans (7 plans, 5 waves)nn**Plans:** 7 plansnnPlans:n- [ ] 02-01-PLAN.md — Wave 0 test stubs: 5 test files + conftest additions (Nyquist gate)n- [ ] 02-02-PLAN.md — pyproject.toml deps (requests, duckdb) + ConfigLoader extension (3 new fields)n- [ ] 02-03-PLAN.md — BigFixClient: HTTP Basic Auth, BESAPI XML parse, retry, Wagga filtern- [ ] 02-04-PLAN.md — AxoniousParser: csv.DictReader, required-field validation, encoding fallbackn- [ ] 02-05-PLAN.md — StagingManager: DuckDB DDL (3 tables, 3 indexes), bulk executemany loadsn- [ ] 02-06-PLAN.md — IdentityMatcher: three-strategy cascade, stg_unmatched bulk insertn- [ ] 02-07-PLAN.md — handle_run() wiring + final gate (coverage >= 90%, human checkpoint)
 
 ---
 

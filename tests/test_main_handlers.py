@@ -73,11 +73,14 @@ class TestHandleRun:
         cfg = {
             "bigfix_api_url": "https://bf.example.com:52311/api",
             "bigfix_api_token": "tok",
+            "bigfix_api_username": "svc_account",
             "bigfix_timeout_sec": 10,
             "db_path": str(temp_db_path),
             "log_level": "INFO",
             "log_dir": str(temp_dir / "logs"),
             "dry_run": True,
+            "axonious_csv_path": "data/axonious.csv",
+            "ssl_verify": True,
         }
         cfg_file = temp_dir / "config.json"
         cfg_file.write_text(json.dumps(cfg), encoding="utf-8")

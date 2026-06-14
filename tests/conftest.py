@@ -75,7 +75,72 @@ def temp_csv_file(temp_dir: Path) -> Path:
     csv_path = temp_dir / "axonious.csv"
     csv_path.write_text(
         "email,firstName,lastName,title,department,adGroups,userId,entraid\n"
-        "alice@example.com,Alice,Smith,Engineer,IT,\"GroupA;GroupB\",u001,e001\n",
+        "alice@example.com,Alice,Smith,Engineer,IT,GroupA|GroupB,jsmith,e001\n",
+        encoding="utf-8",
+    )
+    return csv_path
+
+
+# ---------------------------------------------------------------------------
+# Phase 2: Data Ingestion fixtures
+# ---------------------------------------------------------------------------
+
+# BESAPI XML with two Tuple elements:
+#   computer_id 11111 → "jsmith|bjones" (two users)
+#   computer_id 22222 → "Wagga" (no real user — D-05 filter target)
+SAMPLE_BESAPI_XML: str = """\
+<BESAPI xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" \
+xsi:noNamespaceSchemaLocation="BESAPI.xsd">
+  <Query Resource="(((id of item 0 of it), ...) of ...)">
+    <Result>
+      <Tuple>
+        <Answer type="integer">11111</Answer>
+        <Answer type="string">jsmith|bjones</Answer>
+      </Tuple>
+      <Tuple>
+        <Answer type="integer">22222</Answer>
+        <Answer type="string">Wagga</Answer>
+      </Tuple>
+    </Result>
+    <Evaluation>
+      <Time>3.1ms</Time>
+      <Plurality>Plural</Plurality>
+    </Evaluation>
+  </Query>
+</BESAPI>"""
+
+
+@pytest.fixture
+def staging_conn():
+    """Yield a fresh in-memory DuckDB connection, closed after test.
+
+    Uses pytest.importorskip so the fixture collection does not fail if
+    duckdb is not yet installed (Wave 1 stubs are skipped; duckdb is added
+    to dependencies in plan 02-02).
+    """
+    duckdb = pytest.importorskip("duckdb")
+    conn = duckdb.connect(":memory:")
+    yield conn
+    conn.close()
+
+
+@pytest.fixture
+def sample_besapi_xml() -> str:
+    """Return a BESAPI XML string with two Tuple elements (jsmith|bjones + Wagga)."""
+    return SAMPLE_BESAPI_XML
+
+
+@pytest.fixture
+def sample_axonious_csv(tmp_path: Path) -> Path:
+    """Write a minimal Axonious CSV to tmp_path and return the Path.
+
+    adGroups uses pipe delimiter (D-17).  Casing is preserved (D-11).
+    userId is 'jsmith' so identity-match tests can resolve it.
+    """
+    csv_path = tmp_path / "axonious.csv"
+    csv_path.write_text(
+        "email,firstName,lastName,title,department,adGroups,userId,entraid\n"
+        "jsmith@example.com,John,Smith,Engineer,IT,GroupA|GroupB,jsmith,jsmith@corp.onmicrosoft.com\n",
         encoding="utf-8",
     )
     return csv_path

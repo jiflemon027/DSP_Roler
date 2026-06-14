@@ -8,7 +8,8 @@
     "ui_safety_gate": false,
     "security_threat_model": true,
     "code_review_enabled": true,
-    "code_review_depth": "standard"
+    "code_review_depth": "standard",
+    "_auto_chain_active": false
   },
   "team": {
     "model_profile": "standard",

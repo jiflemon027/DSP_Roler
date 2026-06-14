@@ -7,6 +7,7 @@
 
   "bigfix_api_url": "https://your-bigfix-root-server:52311/api",
   "bigfix_api_token": "",
+  "bigfix_api_username": "",
   "bigfix_timeout_sec": 30,
 
   "db_path": "data/rolesync.db",
@@ -16,5 +17,6 @@
 
   "dry_run": false,
 
-  "axonious_csv_path": "data/axonious_dump.csv"
+  "axonious_csv_path": "data/axonious_dump.csv",
+  "ssl_verify": true
 }

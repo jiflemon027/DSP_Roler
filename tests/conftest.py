@@ -26,6 +26,11 @@ VALID_CONFIG: dict = {
     "log_dir": "logs",
     "dry_run": False,
     "axonious_csv_path": "data/axonious.csv",
+    # Phase 2 additions (D-09): required but NOT sensitive.
+    # bigfix_api_username is the plain Windows service account name.
+    # ssl_verify controls SSL certificate validation for the BigFix REST API.
+    "ssl_verify": True,
+    "bigfix_api_username": "svc_bigfix_rolesync",
 }
 
 

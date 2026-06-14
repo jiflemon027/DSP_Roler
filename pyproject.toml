@@ -20,8 +20,10 @@ classifiers = [
   "Programming Language :: Python :: 3.13",
   "Operating System :: Microsoft :: Windows",
 ]
-# stdlib only — no external runtime dependencies
-dependencies = []
+# Runtime dependencies for Phase 2 data ingestion (D-07, D-14):
+#   requests — BigFix REST API HTTP client (HTTP Basic Auth, D-02)
+#   duckdb   — in-memory staging database for ingestion pipeline (D-14)
+dependencies = ["requests>=2.32", "duckdb>=1.5"]
 
 [project.optional-dependencies]
 dev = [

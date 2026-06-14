@@ -7,6 +7,9 @@ Design decisions (from CONTEXT.md):
   D-04  Config at config/config.json relative to project root
   D-05  Env var override: os.getenv('BIGFIX_TOKEN') or config_dict['bigfix_api_token']
   D-06  Collect ALL errors, report together
+  D-09  Phase 2 additions: axonious_csv_path (str), ssl_verify (bool),
+        bigfix_api_username (str — plain service account name, NOT sensitive,
+        no env-var override, must not appear in _SENSITIVE_FIELDS)
 """
 
 from __future__ import annotations
@@ -45,6 +48,14 @@ _REQUIRED_FIELDS: dict[str, type | tuple[type, ...]] = {
     "log_level": str,
     "log_dir": str,
     "dry_run": bool,
+    # Phase 2 additions (D-09) — required for data ingestion pipelines.
+    # axonious_csv_path: path to the daily Axonious CSV export.
+    # ssl_verify: bool — True by default; operators with self-signed certs set False.
+    # bigfix_api_username: plain Windows service account name for HTTP Basic Auth (D-02).
+    #   NOT in _SENSITIVE_FIELDS (plain account name, not a secret); no env-var override.
+    "axonious_csv_path": str,
+    "ssl_verify": bool,
+    "bigfix_api_username": str,
 }
 
 _VALID_LOG_LEVELS = {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}

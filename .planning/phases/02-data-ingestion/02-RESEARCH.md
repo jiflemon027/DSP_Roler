@@ -791,22 +791,16 @@ def test_end_to_end_ingest(staging_conn, tmp_path):
 
 ---
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Does `/api/query` use GET or POST for the relevance expression?**
-   - What we know: BigFix developer docs show both `/api/query` (GET with params) and form-POST patterns; the CONTEXT.md says D-03 is "single POST call"
-   - What's unclear: Whether D-03 means HTTP POST with `relevance` in the body, or GET with `relevance` as a URL query parameter
-   - Recommendation: Implement as HTTP GET with `relevance` as a URL parameter first (simpler); if the server rejects it, switch to POST with form encoding. The executor can confirm from the actual BigFix server behavior.
+   - RESOLVED: Plan 02-03 implements as HTTP POST with form-data `data={"relevance": RELEVANCE_EXPR}`. If the live server requires GET with a URL parameter, the executor switches to `session.get(url, params={"relevance": ...})` — minor change, documented in plan action.
 
 2. **Does `bigfix_api_token` in config.json serve as both username and password, or is a separate `bigfix_api_username` field needed?**
-   - What we know: BigFix uses HTTP Basic Auth (username:password); the current config template has only `bigfix_api_token`
-   - What's unclear: Whether the token IS the password (with a fixed username like `admin`), or whether username must also be configurable
-   - Recommendation: Add `bigfix_api_username` to `_REQUIRED_FIELDS` alongside `bigfix_api_token`. If the actual setup uses a fixed username, the operator can set `bigfix_api_username: "administrator"` in config.
+   - RESOLVED: Plan 02-02 adds `bigfix_api_username` to `ConfigLoader._REQUIRED_FIELDS` alongside `bigfix_api_token`. HTTP Basic Auth uses `(username, token)` as the credential pair.
 
 3. **Does `computer_name` need to be populated in Phase 2 or can it stay NULL?**
-   - What we know: D-04 relevance returns `(computer_id, pipe_usernames)` only; stg_bigfix_computers has a `computer_name` column
-   - What's unclear: Whether Phase 3 or Phase 4 planning requires `computer_name` for reporting or dispatch
-   - Recommendation: Declare `computer_name VARCHAR` as nullable with no NOT NULL constraint. Set it to `NULL` in Phase 2. Phase 3 planner can add a second query if it's needed for reporting.
+   - RESOLVED: Plan 02-05 declares `computer_name VARCHAR` as nullable (no NOT NULL constraint). The D-04 relevance expression does not return computer names — the column stays NULL in Phase 2. Phase 3/4 must not depend on it.
 
 ---
 

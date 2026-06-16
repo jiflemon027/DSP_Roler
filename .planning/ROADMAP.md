@@ -146,8 +146,8 @@ last_updated: 2026-06-09
 Plans:
 - [x] 02-01-PLAN.md - Wave 1 test stubs: 5 test files + conftest fixtures (Nyquist gate)
 - [x] 02-02-PLAN.md - Config + deps: requests/duckdb runtime deps, 3 new ConfigLoader fields (D-09)
-- [ ] 02-03-PLAN.md - BigFixClient: HTTP Basic Auth (D-02), BESAPI XML parse, retry, Wagga filter
-- [ ] 02-04-PLAN.md - AxoniousParser: csv.DictReader, required-field skip+warn, encoding fallback
+- [x] 02-03-PLAN.md - BigFixClient: HTTP Basic Auth (D-02), BESAPI XML parse, retry, Wagga filter
+- [x] 02-04-PLAN.md - AxoniousParser: csv.DictReader, required-field skip+warn, encoding fallback
 - [ ] 02-05-PLAN.md - StagingManager (3 tables/3 indexes, single conn) + IdentityMatcher (3-strategy cascade)
 - [ ] 02-06-PLAN.md - handle_run() wiring + D-20 ingestion_complete log + integration test + 90% coverage gate
 

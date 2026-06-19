@@ -45,20 +45,75 @@ def _make_args(**kwargs) -> argparse.Namespace:
 # handle_run
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# Minimal BigFixClient.fetch() mock return value for handle_run tests
+# ---------------------------------------------------------------------------
+
+import datetime as _datetime
+
+_BF_RECORDS = [
+    {
+        "computer_id": "11111",
+        "computer_name": None,
+        "user_name": "jsmith",
+        "snapshot_date": _datetime.date.today(),
+    },
+]
+
+# Minimal Axonious CSV content (one valid row matching _BF_RECORDS[0])
+_AX_CSV_CONTENT = (
+    "email,firstName,lastName,title,department,adGroups,userId,entraid\n"
+    "jsmith@example.com,John,Smith,Engineer,IT,GroupA,jsmith,jsmith@corp\n"
+)
+
+
+def _write_ax_csv(path: Path) -> Path:
+    """Write minimal Axonious CSV to *path* and return it."""
+    path.write_text(_AX_CSV_CONTENT, encoding="utf-8")
+    return path
+
+
 class TestHandleRun:
     def test_run_with_valid_config_returns_0(
-        self, temp_config_file: Path, temp_db_path: Path, temp_log_dir: Path,
-        temp_config_dict: dict
+        self,
+        temp_config_file: Path,
+        temp_db_path: Path,
+        temp_log_dir: Path,
+        temp_config_dict: dict,
+        tmp_path: Path,
     ) -> None:
+        # Write a real Axonious CSV so AxoniousParser does not raise
+        ax_csv = _write_ax_csv(tmp_path / "axonious.csv")
+        import json as _json
+        cfg = dict(temp_config_dict)
+        cfg["axonious_csv_path"] = str(ax_csv)
+        cfg_file = tmp_path / "config.json"
+        cfg_file.write_text(_json.dumps(cfg), encoding="utf-8")
+
         args = _make_args(dry_run=False)
-        result = handle_run(args, config_path=temp_config_file)
+        with patch(
+            "bigfix_rolesync.ingest.bigfix_client.BigFixClient.fetch",
+            return_value=_BF_RECORDS,
+        ):
+            result = handle_run(args, config_path=cfg_file)
         assert result == 0
 
     def test_run_dry_run_flag_returns_0(
-        self, temp_config_file: Path
+        self, temp_config_dict: dict, tmp_path: Path
     ) -> None:
+        ax_csv = _write_ax_csv(tmp_path / "axonious.csv")
+        import json as _json
+        cfg = dict(temp_config_dict)
+        cfg["axonious_csv_path"] = str(ax_csv)
+        cfg_file = tmp_path / "config.json"
+        cfg_file.write_text(_json.dumps(cfg), encoding="utf-8")
+
         args = _make_args(dry_run=True)
-        result = handle_run(args, config_path=temp_config_file)
+        with patch(
+            "bigfix_rolesync.ingest.bigfix_client.BigFixClient.fetch",
+            return_value=_BF_RECORDS,
+        ):
+            result = handle_run(args, config_path=cfg_file)
         assert result == 0
 
     def test_run_missing_config_returns_2(self, tmp_path: Path) -> None:
@@ -67,9 +122,10 @@ class TestHandleRun:
         assert result == 2
 
     def test_run_config_from_dry_run_in_config(
-        self, temp_dir: Path, temp_db_path: Path
+        self, temp_dir: Path, temp_db_path: Path, tmp_path: Path
     ) -> None:
         """dry_run in config.json is respected."""
+        ax_csv = _write_ax_csv(tmp_path / "axonious.csv")
         cfg = {
             "bigfix_api_url": "https://bf.example.com:52311/api",
             "bigfix_api_token": "tok",
@@ -79,13 +135,17 @@ class TestHandleRun:
             "log_level": "INFO",
             "log_dir": str(temp_dir / "logs"),
             "dry_run": True,
-            "axonious_csv_path": "data/axonious.csv",
+            "axonious_csv_path": str(ax_csv),
             "ssl_verify": True,
         }
-        cfg_file = temp_dir / "config.json"
+        cfg_file = tmp_path / "config.json"
         cfg_file.write_text(json.dumps(cfg), encoding="utf-8")
         args = _make_args()
-        result = handle_run(args, config_path=cfg_file)
+        with patch(
+            "bigfix_rolesync.ingest.bigfix_client.BigFixClient.fetch",
+            return_value=_BF_RECORDS,
+        ):
+            result = handle_run(args, config_path=cfg_file)
         assert result == 0
 
     def test_run_db_error_returns_1(
@@ -315,8 +375,19 @@ class TestHandleExportAudit:
 # ---------------------------------------------------------------------------
 
 class TestMain:
-    def test_main_run_exits_cleanly(self, temp_config_file: Path) -> None:
-        result = main(["--config", str(temp_config_file), "run"])
+    def test_main_run_exits_cleanly(
+        self, temp_config_dict: dict, tmp_path: Path
+    ) -> None:
+        ax_csv = _write_ax_csv(tmp_path / "axonious.csv")
+        cfg = dict(temp_config_dict)
+        cfg["axonious_csv_path"] = str(ax_csv)
+        cfg_file = tmp_path / "config.json"
+        cfg_file.write_text(json.dumps(cfg), encoding="utf-8")
+        with patch(
+            "bigfix_rolesync.ingest.bigfix_client.BigFixClient.fetch",
+            return_value=_BF_RECORDS,
+        ):
+            result = main(["--config", str(cfg_file), "run"])
         assert result == 0
 
     def test_main_validate_with_missing_config(self, tmp_path: Path) -> None:
@@ -329,6 +400,17 @@ class TestMain:
         # Config not found at default location — returns 2
         assert result in (1, 2)
 
-    def test_main_run_subcommand_config_flag(self, temp_config_file: Path) -> None:
-        result = main(["run", "--config", str(temp_config_file)])
+    def test_main_run_subcommand_config_flag(
+        self, temp_config_dict: dict, tmp_path: Path
+    ) -> None:
+        ax_csv = _write_ax_csv(tmp_path / "axonious.csv")
+        cfg = dict(temp_config_dict)
+        cfg["axonious_csv_path"] = str(ax_csv)
+        cfg_file = tmp_path / "config.json"
+        cfg_file.write_text(json.dumps(cfg), encoding="utf-8")
+        with patch(
+            "bigfix_rolesync.ingest.bigfix_client.BigFixClient.fetch",
+            return_value=_BF_RECORDS,
+        ):
+            result = main(["run", "--config", str(cfg_file)])
         assert result == 0

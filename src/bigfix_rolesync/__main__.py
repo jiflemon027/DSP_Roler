@@ -18,11 +18,20 @@ import csv
 import datetime
 import io
 import sys
+import time
 from pathlib import Path
+
+import duckdb
 
 from bigfix_rolesync.config.loader import ConfigLoader, ConfigError
 from bigfix_rolesync.db.connection import open_connection
 from bigfix_rolesync.db.schema import initialize_db
+from bigfix_rolesync.ingest import (
+    AxoniousParser,
+    BigFixClient,
+    IdentityMatcher,
+    StagingManager,
+)
 from bigfix_rolesync.logging.setup import LoggerFactory
 from bigfix_rolesync.validators.config_validator import ConfigValidator
 
@@ -106,8 +115,99 @@ def handle_run(args, config_path: Path | None = None) -> int:  # type: ignore[no
         print(f"Database error: {exc}", file=sys.stderr)
         return 1
 
-    # Full pipeline (ingest, match, detect, dispatch) is implemented in Phases 2-4.
-    print("Pipeline complete (scaffold only -- full pipeline wired in Phase 2+).")
+    # ------------------------------------------------------------------
+    # Phase 2 ingestion pipeline (D-16: single DuckDB connection)
+    # ------------------------------------------------------------------
+    start_perf = time.perf_counter()
+
+    # D-16: ONE in-memory DuckDB connection for the entire pipeline.
+    # All components receive this connection — never create their own.
+    staging_conn = duckdb.connect(":memory:")
+    try:
+        # 1. Create DuckDB staging tables (stg_bigfix_computers,
+        #    stg_axonious_users, stg_unmatched) + indexes (D-15).
+        staging = StagingManager(staging_conn)
+        try:
+            staging.create_tables()
+        except Exception as exc:  # noqa: BLE001
+            logger.error(
+                "Staging table creation failed",
+                extra={"ctx": {"error": str(exc)}},
+            )
+            print(f"Staging error: {exc}", file=sys.stderr)
+            return 1
+
+        # 2. BigFix API fetch → load into stg_bigfix_computers (FUN-01.1/01.2)
+        try:
+            client = BigFixClient(
+                base_url=config["bigfix_api_url"],
+                username=config["bigfix_api_username"],
+                api_token=config["bigfix_api_token"],  # never logged (NFR-03)
+                ssl_verify=config.get("ssl_verify", True),
+                timeout=config.get("bigfix_timeout_sec", 30),
+            )
+            bf_records = client.fetch()
+            staging.load_bigfix_computers(bf_records)
+        except Exception as exc:  # noqa: BLE001
+            logger.error(
+                "BigFix fetch failed",
+                extra={"ctx": {"error": str(exc)}},
+            )
+            print(f"BigFix fetch error: {exc}", file=sys.stderr)
+            return 1
+
+        # 3. Axonious CSV parse → load into stg_axonious_users (FUN-01.3/01.4)
+        try:
+            parser = AxoniousParser()
+            ax_rows = parser.parse(config["axonious_csv_path"])
+            staging.load_axonious_users(ax_rows)
+        except Exception as exc:  # noqa: BLE001
+            logger.error(
+                "Axonious parse failed",
+                extra={"ctx": {"error": str(exc)}},
+            )
+            print(f"Axonious parse error: {exc}", file=sys.stderr)
+            return 1
+
+        # 4. Identity matching → unmatched rows to stg_unmatched (FUN-01.5)
+        try:
+            IdentityMatcher().match(staging_conn, bf_records, ax_rows)
+        except Exception as exc:  # noqa: BLE001
+            logger.error(
+                "Identity matching failed",
+                extra={"ctx": {"error": str(exc)}},
+            )
+            print(f"Identity match error: {exc}", file=sys.stderr)
+            return 1
+
+        # 5. Compute counts for D-20 structured log event
+        bigfix_rows = len(bf_records)
+        axonious_rows = len(ax_rows)
+        unmatched = staging_conn.execute(
+            "SELECT COUNT(*) FROM stg_unmatched"
+        ).fetchone()[0]
+        matched = bigfix_rows - unmatched
+        elapsed_sec = round(time.perf_counter() - start_perf, 1)
+
+        # D-20: single structured INFO ingestion_complete event (not WARNING)
+        # Note: dry_run does not skip ingestion — reads only, no external mutation.
+        # Dispatch gating for dry_run is Phase 4's responsibility.
+        logger.info(
+            "ingestion_complete",
+            extra={
+                "ctx": {
+                    "event": "ingestion_complete",
+                    "bigfix_rows": bigfix_rows,
+                    "axonious_rows": axonious_rows,
+                    "matched": matched,
+                    "unmatched": unmatched,
+                    "elapsed_sec": elapsed_sec,
+                }
+            },
+        )
+
+    finally:
+        staging_conn.close()
 
     end_ts = datetime.datetime.now(datetime.timezone.utc).isoformat()
     logger.info(

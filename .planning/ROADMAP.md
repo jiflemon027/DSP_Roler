@@ -149,7 +149,7 @@ Plans:
 - [x] 02-03-PLAN.md - BigFixClient: HTTP Basic Auth (D-02), BESAPI XML parse, retry, Wagga filter
 - [x] 02-04-PLAN.md - AxoniousParser: csv.DictReader, required-field skip+warn, encoding fallback
 - [x] 02-05-PLAN.md - StagingManager (3 tables/3 indexes, single conn) + IdentityMatcher (3-strategy cascade)
-- [ ] 02-06-PLAN.md - handle_run() wiring + D-20 ingestion_complete log + integration test + 90% coverage gate
+- [x] 02-06-PLAN.md - handle_run() wiring + D-20 ingestion_complete log + integration test + 90% coverage gate
 
 ---
 
